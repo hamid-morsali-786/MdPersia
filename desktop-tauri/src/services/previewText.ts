@@ -1,7 +1,10 @@
+import { isRtlProse, resolvePreviewDirections } from './previewDirection';
+
 const latinOnly = /^(?=.*\p{Script=Latin})[\x20-\x7e\p{Script=Latin}\p{M}\p{P}←→⇒⇐⟶⟵↔⇔]+$/u;
-const latinRun = /https?:\/\/[^\s<>\u0600-\u06ff]+|\$[a-z][a-z0-9_-]*|[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9_]*(?:(?:[./+-]+|[ \t]+(?:\/[ \t]+)?)[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9_]*)*/giu;
+const latinRun = /https?:\/\/[^\s<>\u0600-\u06ff]+|\$[a-z][a-z0-9_-]*|[a-z_]\w*\([\w, ]*\)|(?:\[\d+:\d+\])+|[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9_]*(?:(?:[./+-]+|[ \t]+(?:\/[ \t]+)?)[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9_]*)*/giu;
 const arabicLetter = /(?=\p{L})\p{Script=Arabic}/u;
 const fieldLabel = /^[\p{Script=Latin}][\p{Script=Latin}0-9_.\- \t]*:$/u;
+const pairedPunctuation = new Map([['(', ')'], ['[', ']'], ['“', '”'], ['‘', '’'], ['"', '"'], ['«', '»']]);
 
 /** Place the separator after the label in the direction of the surrounding field. */
 function placeRtlFieldSeparator(label: HTMLElement): void {
@@ -29,14 +32,32 @@ function isolateLatin(doc: Document, text: string): DocumentFragment {
   const content = doc.createDocumentFragment();
   let offset = 0;
   for (const match of text.matchAll(latinRun)) {
-    if (!/\p{Script=Latin}/u.test(match[0])) continue;
-    content.append(text.slice(offset, match.index));
+    if (!/\p{Script=Latin}/u.test(match[0]) && !match[0].startsWith('[')) continue;
+    let start = match.index;
+    let end = start + match[0].length;
+    const closing = pairedPunctuation.get(text[start - 1]);
+    if (start > offset && closing && closing === text[end]) {
+      start--;
+      end++;
+    }
+    content.append(text.slice(offset, start));
     const term = doc.createElement('bdi');
     term.dir = 'ltr';
     term.className = 'mdpersia-latin';
-    term.textContent = match[0];
-    content.append(term);
-    offset = match.index + match[0].length;
+    term.textContent = text.slice(start, end);
+    // Keep trailing sentence punctuation with the term at a soft line break.
+    const punctuation = text.slice(end).match(/^[.،؛!?؟]+(?=\s|$)/u)?.[0];
+    if (punctuation) {
+      const ending = doc.createElement('span');
+      ending.className = 'mdpersia-latin-tail';
+      ending.dir = 'rtl';
+      ending.append(term, punctuation);
+      content.append(ending);
+      end += punctuation.length;
+    } else {
+      content.append(term);
+    }
+    offset = end;
   }
   content.append(text.slice(offset));
   return content;
@@ -44,15 +65,29 @@ function isolateLatin(doc: Document, text: string): DocumentFragment {
 
 /** Give technical text an isolated direction without adding characters to the document. */
 export function preparePreviewText(doc: Document): void {
-  for (const element of doc.querySelectorAll('.markdown-body :is(code,strong,em,a):not(pre *, .mermaid *, svg *, [dir])')) {
-    if (latinOnly.test(element.textContent?.trim() ?? '')) element.classList.add('mdpersia-latin');
+  for (const element of doc.querySelectorAll<HTMLElement>('.markdown-body :is(code,strong,em,a):not(pre *, .mermaid *, svg *, [dir])')) {
+    const text = element.textContent ?? '';
+    if (latinOnly.test(text.trim())) element.classList.add('mdpersia-latin');
+    else if (element.localName === 'code' && isRtlProse(text)) {
+      element.dir = 'rtl';
+      element.classList.add('mdpersia-inline-prose');
+      element.replaceChildren(isolateLatin(doc, text));
+    } else if (element.localName === 'code' && /\p{Script=Latin}/u.test(text)) {
+      element.classList.add('mdpersia-latin');
+    }
   }
   const root = doc.querySelector('.markdown-body');
   if (root && doc.defaultView) {
+    resolvePreviewDirections(root);
     for (const value of root.querySelectorAll<HTMLElement>('bdi[dir="ltr"] + bdi[dir="auto"]')) {
       if (arabicLetter.test(value.textContent ?? '')) value.dir = 'rtl';
       const label = value.previousElementSibling as HTMLElement;
-      if (label.parentElement && doc.defaultView.getComputedStyle(label.parentElement).direction === 'rtl') {
+      const field = label.parentElement;
+      const list = field?.closest('ul,ol');
+      if (field && (doc.defaultView.getComputedStyle(field).direction === 'rtl' || list?.getAttribute('dir') === 'rtl')) {
+        field.dir = 'rtl';
+        const row = field.closest('li');
+        if (row && list?.getAttribute('dir') === 'rtl') row.dir = 'rtl';
         placeRtlFieldSeparator(label);
       }
     }
@@ -75,15 +110,20 @@ export function preparePreviewText(doc: Document): void {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
       if (!parent || parent.closest('pre,code,bdi[dir="ltr"],svg,math,.math,.mermaid,script,style,textarea,.mdpersia-latin')) continue;
-      if (/\p{Script=Latin}/u.test((node as Text).data) &&
+      if (/[\p{Script=Latin}\[]/u.test((node as Text).data) &&
           doc.defaultView.getComputedStyle(parent).direction === 'rtl') mixed.push(node as Text);
     }
     for (const node of mixed) node.replaceWith(isolateLatin(doc, node.data));
   }
-  for (const code of doc.querySelectorAll('pre > code.language-text')) {
+  for (const code of doc.querySelectorAll('pre > code')) {
     const pre = code.parentElement;
     if (!pre?.matches('.markdown-body pre') || pre.parentElement?.classList.contains('mdpersia-text-block')) continue;
     const text = code.textContent ?? '';
+    const nonempty = text.split('\n').filter(line => line.trim());
+    const explicit = code.matches('.language-text,.language-plaintext,.language-txt');
+    const inferred = !code.className && nonempty.length > 0 && nonempty.every(isRtlProse);
+    if (!explicit && !inferred) continue;
+    code.classList.add('mdpersia-plain-text');
     const lines = doc.createDocumentFragment();
     for (const value of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
       const line = doc.createElement('span');

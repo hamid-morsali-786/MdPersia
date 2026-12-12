@@ -34,11 +34,17 @@ export function previewStyles(theme: string, zoom: number, reading: ReadingSetti
     .markdown-body :not(pre)>code { background:var(--preview-surface) !important; color:var(--preview-inline) !important; }
     .markdown-body .mdpersia-latin { display:inline-block; max-inline-size:100%;
       box-sizing:border-box; direction:ltr; unicode-bidi:isolate; text-align:start; overflow-wrap:anywhere; }
+    .markdown-body .mdpersia-latin-tail { display:inline-flex; align-items:last baseline; max-inline-size:100%; }
+    .mdpersia-latin-tail > .mdpersia-latin { min-inline-size:0; }
     .markdown-body .mdpersia-rtl-field-label { display:inline-flex; align-items:baseline; unicode-bidi:isolate; }
+    .markdown-body code.mdpersia-inline-prose { font-family:inherit !important; }
+    .markdown-body table[dir="rtl"] :is(td,th):not([style*="text-align"]) { text-align:right; }
     .markdown-body .mdpersia-flow { display:inline-block; max-inline-size:100%;
       unicode-bidi:isolate; overflow-wrap:anywhere; }
     .mdpersia-flow-arrow { display:inline-block; direction:ltr; color:var(--preview-accent); }
     .mdpersia-flow[dir="rtl"] .mdpersia-flow-directional { transform:scaleX(-1); }
+    .mdpersia-technical-step { display:inline-block; max-inline-size:100%;
+      white-space:break-spaces; overflow-wrap:anywhere; }
     .markdown-body pre:not(.mermaid) { background:var(--preview-code) !important;
       color:var(--preview-text) !important; border:1px solid var(--preview-border) !important;
       padding:18px 20px !important; border-radius:10px; line-height:1.8 !important;
@@ -55,16 +61,16 @@ export function previewStyles(theme: string, zoom: number, reading: ReadingSetti
     .markdown-body pre:not(.mermaid) code { display:block; color:inherit !important; }
     .mdpersia-text-block { position:relative; }
     .markdown-body .mdpersia-text-block pre:not(.mermaid) { padding-left:52px !important; }
-    .markdown-body pre:not(.mermaid) code.language-text {
+    .markdown-body pre:not(.mermaid) code.mdpersia-plain-text {
       unicode-bidi:plaintext !important; text-align:start !important;
       font-family:'Vazirmatn',sans-serif !important; font-size:14px !important;
     }
-    .markdown-body pre code.language-text .mdpersia-text-line {
+    .markdown-body pre code.mdpersia-plain-text .mdpersia-text-line {
       display:block; min-block-size:1lh; unicode-bidi:isolate !important;
       text-align:start !important; font:inherit !important;
     }
-    .markdown-body pre code.language-text .mdpersia-text-line[dir="rtl"] { direction:rtl !important; }
-    .markdown-body pre code.language-text .mdpersia-latin {
+    .markdown-body pre code.mdpersia-plain-text .mdpersia-text-line[dir="rtl"] { direction:rtl !important; }
+    .markdown-body pre code.mdpersia-plain-text .mdpersia-latin {
       font:inherit !important; white-space:inherit; }
     .mdpersia-copy-text { position:absolute; top:10px; left:10px; display:grid;
       place-items:center; width:30px; height:30px; padding:0; border-radius:6px; cursor:pointer;

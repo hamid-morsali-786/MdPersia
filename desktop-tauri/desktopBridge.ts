@@ -715,14 +715,6 @@ export function installDesktopBridge(server: BridgeServer, production = false) {
         '.markdown-body { padding: 36px 44px !important; max-width: 860px !important;',
         '  margin: 0 auto !important; box-sizing: border-box !important; min-height: 100vh; }',
         'img { max-width: 100%; height: auto; }',
-        ':is([dir="ltr"]:not(html, body), [dir="ltr"]:not(html, body) :is(p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, th, td)) {',
-        '  direction: ltr !important; text-align: left !important; unicode-bidi: isolate;',
-        '}',
-        ':is([dir="rtl"]:not(html, body), [dir="rtl"]:not(html, body) :is(p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, th, td)) {',
-        '  direction: rtl !important; text-align: right !important; unicode-bidi: isolate;',
-        '}',
-        'ul[dir="rtl"], ol[dir="rtl"] { padding-inline-start: 1.6em !important; padding-inline-end: 0 !important; direction: rtl !important; }',
-        'ul[dir="ltr"], ol[dir="ltr"] { padding-inline-start: 1.6em !important; padding-inline-end: 0 !important; direction: ltr !important; }',
         '</style>',
       ].join('\n');
       let out = rewriteLocalUrls(html);
