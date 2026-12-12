@@ -52,23 +52,25 @@ export function removeQueueItems(items: QueueItem[], removed: Set<string>, activ
   return { items: remaining, activeId: active?.id ?? null };
 }
 
+export function linkedLocalPath(source: string, href: string): string | null {
+  const target = href.trim();
+  if (!target || /^[#?]/.test(target) || target.startsWith('//')) return null;
+  const fileUrl = (path: string) => {
+    const normalized = path.replace(/\\/g, '/');
+    const escaped = normalized.split('/').map((part, index) =>
+      index === 0 && /^[a-z]:$/i.test(part) ? part : encodeURIComponent(part)).join('/');
+    return normalized.startsWith('//') ? `file:${escaped}` : `file:///${escaped.replace(/^\//, '')}`;
+  };
+  try {
+    const url = new URL(/^[a-z]:[\\/]/i.test(target) ? `file:///${target.replace(/\\/g, '/')}` : target, fileUrl(source));
+    if (url.protocol !== 'file:') return null;
+    const path = decodeURIComponent(url.pathname);
+    if (path.includes('\0')) return null;
+    return url.hostname ? `//${url.hostname}${path}` : path.replace(/^\/([a-z]:)/i, '$1');
+  } catch { return null; }
+}
+
 export function linkedMarkdownPath(source: string, href: string): string | null {
-  let target = href.split('#')[0].split('?')[0];
-  if (!target || /^(https?:|mailto:|javascript:|data:)/i.test(target)) return null;
-  try { target = decodeURIComponent(target); } catch { return null; }
-  if (target.startsWith('file:')) {
-    try { const url = new URL(target); target = url.hostname ? `//${url.hostname}${url.pathname}` : url.pathname.replace(/^\/([a-z]:)/i, '$1'); }
-    catch { return null; }
-  }
-  if (!isMarkdownPath(target)) return null;
-  const current = source.replace(/\\/g, '/');
-  target = target.replace(/\\/g, '/');
-  if (!target.startsWith('/') && !/^[a-z]:\//i.test(target)) target = current.slice(0, current.lastIndexOf('/') + 1) + target;
-  const prefix = target.startsWith('//') ? '//' : target.startsWith('/') ? '/' : '';
-  const parts: string[] = [];
-  for (const part of target.split('/')) {
-    if (!part || part === '.') continue;
-    if (part === '..') parts.pop(); else parts.push(part);
-  }
-  return prefix + parts.join('/');
+  const path = linkedLocalPath(source, href);
+  return path && isMarkdownPath(path) ? path : null;
 }

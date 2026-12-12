@@ -251,6 +251,8 @@ function rewriteLocalUrls(html: string): string {
   return html.replace(/file:\/\/([^"')\s]+)/g, (_m, raw: string) => {
     let p = decodeURIComponent(raw);
     if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1);
+    const target = decodeURIComponent(raw.split(/[?#]/)[0]);
+    if (isMarkdownPath(target) || /\.pdf$/i.test(target)) return `file://${raw}`;
     p = p.replace(/\//g, path.sep);
     if (path.dirname(p) === fontsDir) {
       return `/fonts/${path.basename(p).replace(/\\/g, '/')}`;
@@ -481,6 +483,28 @@ export function installDesktopBridge(server: BridgeServer, production = false) {
       });
     } catch (e: any) {
       json(res, { success: false, error: e.message }, 500);
+    }
+  });
+
+  server.middlewares.use('/api/open-linked-pdf', async (req, res) => {
+    if (!checkOrigin(req, res)) return;
+    if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) {
+      json(res, { error: 'Invalid PDF open request.' }, 405);
+      return;
+    }
+    try {
+      const { targetPath } = JSON.parse(await readBody(req));
+      if (typeof targetPath !== 'string' || !path.isAbsolute(targetPath) ||
+          path.extname(targetPath).toLowerCase() !== '.pdf' || !(await fs.promises.stat(targetPath)).isFile()) {
+        json(res, { error: 'PDF not found.' }, 404);
+        return;
+      }
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '$ErrorActionPreference = "Stop"; Start-Process -FilePath $env:MDPERSIA_LINKED_PDF'],
+      { windowsHide: true, env: { ...process.env, MDPERSIA_LINKED_PDF: path.normalize(targetPath) } },
+      error => json(res, error ? { error: failReason(error) } : { success: true }, error ? 500 : 200));
+    } catch (error) {
+      json(res, { error: String(error) }, 400);
     }
   });
 

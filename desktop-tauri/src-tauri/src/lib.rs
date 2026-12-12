@@ -28,7 +28,7 @@ pub fn run() {
     let app = builder.invoke_handler(tauri::generate_handler![
         commands::startup_arguments, commands::preview_html, commands::document_io,
         commands::stat_files, commands::scan_folder, commands::run_conversion,
-        commands::cancel_conversion, commands::reveal_path, commands::open_external,
+        commands::cancel_conversion, commands::reveal_path, commands::open_external, commands::open_linked_pdf,
         conversion_runtime::conversion_runtime_status, conversion_runtime::conversion_runtime_install,
         conversion_runtime::conversion_runtime_cancel, conversion_runtime::conversion_runtime_remove,
     ]).build(tauri::generate_context!()).expect("MdPersia could not start");
