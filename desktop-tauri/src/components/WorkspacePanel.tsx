@@ -34,6 +34,7 @@ interface WorkspacePanelProps {
   onOpenInEditor?: (path: string) => void;
   onOpenOutputDir?: () => void;
   onOpenDocument?: (path: string) => void;
+  onOpenPdf?: (path: string) => void;
   readingSettings: AppSettings;
   editor: DocumentEditor;
   onSavedCopy: (document: DocumentSnapshot) => void;
@@ -56,6 +57,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
   onOpenInEditor,
   onOpenOutputDir,
   onOpenDocument,
+  onOpenPdf,
   readingSettings,
   editor, onSavedCopy,
   inspectorOpen, onToggleInspector, readingFullscreen, fullscreenError, onToggleFullscreen,
@@ -151,6 +153,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
             onRefresh={onRefreshPreview}
             onOpenInEditor={onOpenInEditor}
             onOpenDocument={onOpenDocument}
+            onOpenPdf={onOpenPdf}
             readingSettings={readingSettings}
             editor={editor} isRunning={isRunning} onSavedCopy={onSavedCopy}
           />

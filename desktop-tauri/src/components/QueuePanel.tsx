@@ -7,7 +7,8 @@ import {
   FilePlus,
   FolderPlus,
   Trash2,
-  FolderOpen,
+  Clipboard,
+  Link2,
   UploadCloud,
   FileCheck2,
   FolderTree,
@@ -35,7 +36,8 @@ interface QueuePanelProps {
   onCloseDocument: (id: string) => void;
   onClearAll: () => void;
   onOpenFile?: (path: string) => void;
-  onRevealFolder?: (path: string) => void;
+  onAddSiblingFiles: (path: string) => void;
+  onStatusMessage: (message: string) => void;
 }
 
 export const QueuePanel: React.FC<QueuePanelProps> = ({
@@ -55,7 +57,8 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   onCloseDocument,
   onClearAll,
   onOpenFile,
-  onRevealFolder,
+  onAddSiblingFiles,
+  onStatusMessage,
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -99,7 +102,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     const x = e.clientX || rect.right;
     const y = e.clientY || rect.top;
     const width = 192;
-    const height = 112;
+    const height = 168;
     setContextMenu({
       x: Math.max(8, Math.min(x - width, window.innerWidth - width - 8)),
       y: Math.max(8, Math.min(y, window.innerHeight - height - 8)),
@@ -109,6 +112,12 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   };
 
   const closeContextMenu = () => setContextMenu(null);
+  const copyFileText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onStatusMessage(`${label} کپی شد.`);
+    } catch { onStatusMessage('نوشتن در کلیپ‌بورد انجام نشد.'); }
+  };
   const clearSearch = () => {
     onQueryChange('');
     searchRef.current?.focus();
@@ -399,16 +408,19 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
               نمایش فایل در پوشه
             </button>
           )}
-          {onRevealFolder && (
-            <button
-              role="menuitem"
-              onClick={() => { contextMenu.row.focus({ preventScroll: true }); onRevealFolder(contextMenu.item.path); }}
-              className="btn w-full justify-start px-3 py-1.5 rounded-none hover:bg-[var(--bg-subtle)] text-main"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-muted" />
-              باز کردن پوشهٔ فایل
+          {[
+            { label: 'کپی نام فایل', icon: Clipboard, run: () => void copyFileText(contextMenu.item.name, 'نام فایل') },
+            { label: 'کپی آدرس فایل', icon: Link2, run: () => void copyFileText(contextMenu.item.path, 'آدرس فایل') },
+            { label: 'افزودن اسناد همین پوشه', icon: FolderPlus, disabled: nativeBusy !== null || isConverting,
+              run: () => onAddSiblingFiles(contextMenu.item.path) },
+          ].map(({ label, icon: Icon, disabled, run }) => (
+            <button key={label} role="menuitem" type="button" disabled={disabled}
+              onClick={() => { contextMenu.row.focus({ preventScroll: true }); run(); }}
+              className="btn w-full justify-start px-3 py-1.5 rounded-none hover:bg-[var(--bg-subtle)] text-main">
+              <Icon className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+              {label}
             </button>
-          )}
+          ))}
           <button
             role="menuitem"
             onClick={() => {

@@ -251,6 +251,8 @@ function rewriteLocalUrls(html: string): string {
   return html.replace(/file:\/\/([^"')\s]+)/g, (_m, raw: string) => {
     let p = decodeURIComponent(raw);
     if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1);
+    const target = decodeURIComponent(raw.split(/[?#]/)[0]);
+    if (isMarkdownPath(target) || /\.pdf$/i.test(target)) return `file://${raw}`;
     p = p.replace(/\//g, path.sep);
     if (path.dirname(p) === fontsDir) {
       return `/fonts/${path.basename(p).replace(/\\/g, '/')}`;
@@ -484,6 +486,28 @@ export function installDesktopBridge(server: BridgeServer, production = false) {
     }
   });
 
+  server.middlewares.use('/api/open-linked-pdf', async (req, res) => {
+    if (!checkOrigin(req, res)) return;
+    if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) {
+      json(res, { error: 'Invalid PDF open request.' }, 405);
+      return;
+    }
+    try {
+      const { targetPath } = JSON.parse(await readBody(req));
+      if (typeof targetPath !== 'string' || !path.isAbsolute(targetPath) ||
+          path.extname(targetPath).toLowerCase() !== '.pdf' || !(await fs.promises.stat(targetPath)).isFile()) {
+        json(res, { error: 'PDF not found.' }, 404);
+        return;
+      }
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '$ErrorActionPreference = "Stop"; Start-Process -FilePath $env:MDPERSIA_LINKED_PDF'],
+      { windowsHide: true, env: { ...process.env, MDPERSIA_LINKED_PDF: path.normalize(targetPath) } },
+      error => json(res, error ? { error: failReason(error) } : { success: true }, error ? 500 : 200));
+    } catch (error) {
+      json(res, { error: String(error) }, 400);
+    }
+  });
+
   // 5. Raw markdown text for the source view.
   server.middlewares.use('/api/read-file', async (req, res) => {
     if (!checkOrigin(req, res)) return;
@@ -691,14 +715,6 @@ export function installDesktopBridge(server: BridgeServer, production = false) {
         '.markdown-body { padding: 36px 44px !important; max-width: 860px !important;',
         '  margin: 0 auto !important; box-sizing: border-box !important; min-height: 100vh; }',
         'img { max-width: 100%; height: auto; }',
-        ':is([dir="ltr"]:not(html, body), [dir="ltr"]:not(html, body) :is(p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, th, td)) {',
-        '  direction: ltr !important; text-align: left !important; unicode-bidi: isolate;',
-        '}',
-        ':is([dir="rtl"]:not(html, body), [dir="rtl"]:not(html, body) :is(p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, th, td)) {',
-        '  direction: rtl !important; text-align: right !important; unicode-bidi: isolate;',
-        '}',
-        'ul[dir="rtl"], ol[dir="rtl"] { padding-inline-start: 1.6em !important; padding-inline-end: 0 !important; direction: rtl !important; }',
-        'ul[dir="ltr"], ol[dir="ltr"] { padding-inline-start: 1.6em !important; padding-inline-end: 0 !important; direction: ltr !important; }',
         '</style>',
       ].join('\n');
       let out = rewriteLocalUrls(html);

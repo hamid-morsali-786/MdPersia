@@ -123,7 +123,7 @@ def extract_title(markdown_text: str, fallback: str) -> str:
 
 def _highlight_code(code: str, lang: str, attrs: str) -> str:
     clean_lang = (lang or "").strip().lower().split()[0] if (lang or "").strip() else ""
-    if not clean_lang:
+    if not clean_lang or clean_lang == "text":
         return ""
     try:
         from pygments import highlight

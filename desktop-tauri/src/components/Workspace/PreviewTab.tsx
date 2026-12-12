@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { Tooltip } from '../Tooltip';
 import { openExternalUrl, applyPreviewAppearance, loadPreviewDocument, loadDraftPreview, PreviewSource } from '../../services/tauriBridge';
-import { linkedMarkdownPath } from '../../services/queueState';
+import { linkedLocalPath } from '../../services/queueState';
+import { isMarkdownPath } from '../../services/documentFormats';
 import type { ReadingSettings } from '../../services/appSettings';
 import { draftIsDirty, type DocumentEditor, type EditorDraft } from '../../services/useDocumentEditor';
 import { documentKey } from '../../services/queueState';
@@ -24,6 +25,8 @@ import { AppDialog } from '../AppDialog';
 import { PreviewFindBar } from './PreviewFindBar';
 import { findPreviewMatches, highlightPreviewMatches, revealPreviewMatch } from '../../services/previewFind';
 import type { ReadingPosition } from '../../services/readingSession';
+import { preparePreviewText } from '../../services/previewText';
+import { preparePreviewArrows } from '../../services/previewArrows';
 
 const MarkdownEditor = lazy(() => import('./MarkdownEditor'));
 
@@ -37,6 +40,7 @@ interface PreviewTabProps {
   onRefresh: () => void;
   onOpenInEditor?: (path: string) => void;
   onOpenDocument?: (path: string) => void;
+  onOpenPdf?: (path: string) => void;
   readingSettings: ReadingSettings;
   readingFullscreen: boolean;
   active: boolean;
@@ -76,6 +80,7 @@ export const PreviewTab: React.FC<PreviewTabProps> = ({
   onRefresh,
   onOpenInEditor,
   onOpenDocument,
+  onOpenPdf,
   readingSettings,
   readingFullscreen, active, previewFrame: iframe, readingPositions, onReadingPositionChange,
   editor, isRunning, onSavedCopy,
@@ -463,6 +468,8 @@ export const PreviewTab: React.FC<PreviewTabProps> = ({
                   const doc = iframe.current?.contentDocument;
                   const win = doc?.defaultView;
                   if (!doc || !win) return;
+                  preparePreviewText(doc);
+                  preparePreviewArrows(doc);
                   const path = selectedItem.path;
                   setRenderedDoc({ doc, path });
                   const key = documentKey(path);
@@ -502,17 +509,23 @@ export const PreviewTab: React.FC<PreviewTabProps> = ({
                   }
                   doc.addEventListener('click', event => {
                     const link = (event.target as Element).closest?.('a[href]');
-                    const href = link?.getAttribute('href') || '';
+                    if (!link) return;
+                    event.preventDefault();
+                    const href = (link.getAttribute('href') || '').trim();
                     if (href.startsWith('#')) {
                       event.preventDefault();
-                      try { doc.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView(); } catch { /* Ignore malformed fragment encoding. */ }
+                      if (href === '#') { win.scrollTo(0, 0); return; }
+                      let fragment = href.slice(1);
+                      try { fragment = decodeURIComponent(fragment); } catch { /* Try the literal fragment. */ }
+                      const destination = doc.getElementById(fragment)
+                        ?? Array.from(doc.getElementsByName(fragment)).find(element => element.localName === 'a');
+                      destination?.scrollIntoView();
                       return;
                     }
-                    const target = link && linkedMarkdownPath(path, link.getAttribute('href') || '');
-                    if (target && onOpenDocument) { event.preventDefault(); onOpenDocument(target); }
-                    else if (link && /^https?:/i.test(link.getAttribute('href') || '')) {
-                      event.preventDefault(); void openExternalUrl(link.getAttribute('href')!).catch(error => console.error(error));
-                    }
+                    const target = linkedLocalPath(path, href);
+                    if (target && isMarkdownPath(target)) onOpenDocument?.(target);
+                    else if (target && /\.pdf$/i.test(target)) onOpenPdf?.(target);
+                    else if (/^https?:\/\//i.test(href)) void openExternalUrl(href).catch(error => console.error(error));
                   });
                   doc.addEventListener('scroll', () => {
                     if (iframe.current?.contentDocument !== doc || !iframe.current?.getClientRects().length) return;

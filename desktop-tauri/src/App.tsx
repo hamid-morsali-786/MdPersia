@@ -9,6 +9,7 @@ import {
   pickFiles,
   scanFolder,
   openInExplorer,
+  openLinkedPdf,
   readFileContent,
   fetchInitialItems,
   resolveStartupFiles,
@@ -551,26 +552,28 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleAddFolder = async () => {
+  const handleAddFolder = async (siblingOf?: string) => {
     if (nativeBusy) return;
     setNativeBusy('folder');
-    setStatusMessage('در انتظار انتخاب پوشه… دیالوگ ویندوز را ببینید');
+    const epoch = queueEpoch.current;
+    setStatusMessage(siblingOf ? 'در حال یافتن اسناد همین پوشه…' : 'در انتظار انتخاب پوشه… دیالوگ ویندوز را ببینید');
     try {
-      const picked = await pickDirectory('انتخاب پوشه حاوی اسناد');
-      if (picked.error) {
+      const picked = siblingOf ? null : await pickDirectory('انتخاب پوشه حاوی اسناد');
+      if (picked?.error) {
         appendLog('error', `Folder picker failed: ${picked.error}`);
         setStatusMessage('دیالوگ انتخاب پوشه باز نشد؛ جزئیات در کنسول.');
         return;
       }
-      if (!picked.value) {
+      const folder = siblingOf?.replace(/[^\\/]+$/, '') || picked?.value;
+      if (!folder) {
         setStatusMessage('انتخاب پوشه لغو شد.');
         return;
       }
 
       // Scanning runs against the local bridge and can take a moment on large trees.
-      const folder = picked.value;
-      const scan = await scanFolder(folder, options.recursive);
-      setActiveFolder(folder);
+      const scan = await scanFolder(folder, !siblingOf && options.recursive);
+      if (epoch !== queueEpoch.current) return;
+      if (!siblingOf) setActiveFolder(folder);
 
       if (scan.error) {
         appendLog('error', `Folder scan failed: ${scan.error}`);
@@ -591,8 +594,8 @@ export const App: React.FC = () => {
         setStatusMessage('پوشه انتخاب شد اما فایل مارک‌داونی در آن یافت نشد.');
         return;
       }
-      const merged = appendItems(newItems);
-      setStatusMessage(`${merged.added} سند جدید از پوشه به صف افزوده شد.`);
+      const merged = appendItems(newItems, undefined, !siblingOf);
+      setStatusMessage(merged.added ? `${merged.added} سند جدید از پوشه به صف افزوده شد.` : 'همهٔ اسناد این پوشه در صف هستند.');
     } catch (err: any) {
       appendLog('error', `Folder picker error: ${err.message || String(err)}`);
       setStatusMessage('خطایی در انتخاب پوشه رخ داد.');
@@ -845,13 +848,6 @@ export const App: React.FC = () => {
     }
   };
 
-  const revealFolderInExplorer = async (filePath: string) => {
-    let folder = filePath.replace(/[\\/][^\\/]+$/, '');
-    if (!folder || folder === filePath) folder = '.';
-    if (/^[A-Za-z]:$/.test(folder)) folder += '/';
-    await revealInExplorer(folder);
-  };
-
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || settingsOpen || confirmClear || pendingEdits || document.querySelector('dialog[open]')) return;
@@ -970,12 +966,13 @@ export const App: React.FC = () => {
             onSelect={handleSelectItem}
             onAddFiles={handleAddFiles}
             onPickFilesNative={handlePickFilesNative}
-            onAddFolder={handleAddFolder}
+            onAddFolder={() => void handleAddFolder()}
             onRemoveSelected={handleRemoveSelected}
             onCloseDocument={id => removeDocuments(new Set([id]))}
             onClearAll={handleClearAll}
             onOpenFile={revealInExplorer}
-            onRevealFolder={revealFolderInExplorer}
+            onAddSiblingFiles={path => void handleAddFolder(path)}
+            onStatusMessage={setStatusMessage}
           />
         </section>
 
@@ -1024,6 +1021,14 @@ export const App: React.FC = () => {
             onOpenOutputDir={handleOpenOutputDir}
             onOpenInEditor={revealInExplorer}
             onOpenDocument={(path) => loadDocuments(path, true)}
+            onOpenPdf={async path => {
+              try {
+                await openLinkedPdf(path);
+                setStatusMessage('برگهٔ PDF در برنامهٔ پیش‌فرض باز شد.');
+              } catch (error) {
+                setStatusMessage(error instanceof Error ? error.message : String(error));
+              }
+            }}
           />
         </section>
         {!readingFullscreen && <PaneSplitter

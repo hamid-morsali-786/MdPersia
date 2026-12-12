@@ -1,6 +1,13 @@
+from html import escape
 from pathlib import Path
 
-from fa_md_pdf.html_builder import HtmlBuildOptions, build_html, convert_mermaid_fences_to_html
+from fa_md_pdf.html_builder import HtmlBuildOptions, build_html, build_markdown_renderer, convert_mermaid_fences_to_html
+
+
+def test_plain_text_fence_preserves_whitespace_for_preview_copy():
+    content = "\n  \tEnglish   \nمتن فارسی با <tag>  \n\n"
+    rendered = build_markdown_renderer().render(f"```text\n{content}```\n")
+    assert f'>{escape(content)}</code>' in rendered
 
 
 def test_convert_mermaid_fence():

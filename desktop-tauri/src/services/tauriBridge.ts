@@ -630,7 +630,8 @@ export async function loadPreviewDocument(
     // A webview cannot load file://; route local assets through the asset protocol.
     const mapped = resolvePreviewResources(html).replace(/file:\/\/([^"')\s]+)/g, (_m, raw: string) => {
       const p = decodeURIComponent(raw).replace(/^\/([A-Za-z]:)/, '$1');
-      if (isMarkdownPath(p.split(/[?#]/)[0])) return `file://${raw}`;
+      const target = decodeURIComponent(raw.split(/[?#]/)[0]);
+      if (isMarkdownPath(target) || /\.pdf$/i.test(target)) return `file://${raw}`;
       const name = p.split(/[\\/]/).pop() || '';
       if (/\.ttf$/i.test(name)) return new URL(`/fonts/${name}`, window.location.href).href;
       if (/mermaid.*\.js$/i.test(name)) return new URL(`/vendor/${name}`, window.location.href).href;
@@ -655,7 +656,8 @@ export async function loadDraftPreview(path: string, text: string, signal?: Abor
     const { html } = await invoke<{ html: string }>('preview_html', { request: { path, text, theme: 'light', zoom: 100 } });
     return { kind: 'document', html: resolvePreviewResources(html).replace(/file:\/\/([^"')\s]+)/g, (_match, raw: string) => {
       const p = decodeURIComponent(raw).replace(/^\/([A-Za-z]:)/, '$1');
-      if (isMarkdownPath(p.split(/[?#]/)[0])) return `file://${raw}`;
+      const target = decodeURIComponent(raw.split(/[?#]/)[0]);
+      if (isMarkdownPath(target) || /\.pdf$/i.test(target)) return `file://${raw}`;
       const name = p.split(/[\\/]/).pop() || '';
       if (/\.ttf$/i.test(name)) return new URL(`/fonts/${name}`, window.location.href).href;
       if (/mermaid.*\.js$/i.test(name)) return new URL(`/vendor/${name}`, window.location.href).href;
@@ -669,6 +671,20 @@ export async function loadDraftPreview(path: string, text: string, signal?: Abor
 
 export type { LogEntry };
 export { log as pushLog };
+
+export async function openLinkedPdf(path: string): Promise<void> {
+  if (isTauri()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('open_linked_pdf', { targetPath: path });
+    return;
+  }
+  const response = await fetch('/api/open-linked-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetPath: path }),
+  });
+  if (!response.ok) throw new Error('برگهٔ PDF باز نشد. وجود فایل و دسترسی به آن را بررسی کنید.');
+}
 
 export async function openExternalUrl(url: string): Promise<void> {
   if (!/^https?:\/\//i.test(url)) throw new Error('فقط پیوند وب قابل بازشدن است.');

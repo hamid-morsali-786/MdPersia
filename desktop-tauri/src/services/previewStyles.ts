@@ -32,6 +32,19 @@ export function previewStyles(theme: string, zoom: number, reading: ReadingSetti
     table td { background:var(--preview-page) !important; color:var(--preview-text) !important; }
     blockquote { background:var(--preview-surface) !important; color:var(--preview-text) !important; }
     .markdown-body :not(pre)>code { background:var(--preview-surface) !important; color:var(--preview-inline) !important; }
+    .markdown-body .mdpersia-latin { display:inline-block; max-inline-size:100%;
+      box-sizing:border-box; direction:ltr; unicode-bidi:isolate; text-align:start; overflow-wrap:anywhere; }
+    .markdown-body .mdpersia-latin-tail { display:inline-flex; align-items:last baseline; max-inline-size:100%; }
+    .mdpersia-latin-tail > .mdpersia-latin { min-inline-size:0; }
+    .markdown-body .mdpersia-rtl-field-label { display:inline-flex; align-items:baseline; unicode-bidi:isolate; }
+    .markdown-body code.mdpersia-inline-prose { font-family:inherit !important; }
+    .markdown-body table[dir="rtl"] :is(td,th):not([style*="text-align"]) { text-align:right; }
+    .markdown-body .mdpersia-flow { display:inline-block; max-inline-size:100%;
+      unicode-bidi:isolate; overflow-wrap:anywhere; }
+    .mdpersia-flow-arrow { display:inline-block; direction:ltr; color:var(--preview-accent); }
+    .mdpersia-flow[dir="rtl"] .mdpersia-flow-directional { transform:scaleX(-1); }
+    .mdpersia-technical-step { display:inline-block; max-inline-size:100%;
+      white-space:break-spaces; overflow-wrap:anywhere; }
     .markdown-body pre:not(.mermaid) { background:var(--preview-code) !important;
       color:var(--preview-text) !important; border:1px solid var(--preview-border) !important;
       padding:18px 20px !important; border-radius:10px; line-height:1.8 !important;
@@ -46,6 +59,27 @@ export function previewStyles(theme: string, zoom: number, reading: ReadingSetti
       background:transparent !important; padding:0 !important; border:0 !important;
       white-space:inherit !important; overflow-wrap:inherit !important; }
     .markdown-body pre:not(.mermaid) code { display:block; color:inherit !important; }
+    .mdpersia-text-block { position:relative; }
+    .markdown-body .mdpersia-text-block pre:not(.mermaid) { padding-left:52px !important; }
+    .markdown-body pre:not(.mermaid) code.mdpersia-plain-text {
+      unicode-bidi:plaintext !important; text-align:start !important;
+      font-family:'Vazirmatn',sans-serif !important; font-size:14px !important;
+    }
+    .markdown-body pre code.mdpersia-plain-text .mdpersia-text-line {
+      display:block; min-block-size:1lh; unicode-bidi:isolate !important;
+      text-align:start !important; font:inherit !important;
+    }
+    .markdown-body pre code.mdpersia-plain-text .mdpersia-text-line[dir="rtl"] { direction:rtl !important; }
+    .markdown-body pre code.mdpersia-plain-text .mdpersia-latin {
+      font:inherit !important; white-space:inherit; }
+    .mdpersia-copy-text { position:absolute; top:10px; left:10px; display:grid;
+      place-items:center; width:30px; height:30px; padding:0; border-radius:6px; cursor:pointer;
+      background:var(--preview-code); color:var(--preview-muted); border:1px solid var(--preview-border); }
+    .mdpersia-copy-text:hover { color:var(--preview-text); background:var(--preview-surface); }
+    .mdpersia-copy-text:focus-visible { outline:2px solid var(--preview-accent); outline-offset:2px; }
+    .mdpersia-copy-status:empty { display:none; }
+    .mdpersia-copy-status { position:absolute; top:42px; left:10px; padding:2px 6px; border-radius:4px;
+      background:var(--preview-surface); color:var(--preview-text); font-size:12px; }
     .markdown-body pre code :is(.k,.kd,.kn,.kr,.kt,.kc,.ow) { color:var(--preview-keyword) !important; }
     .markdown-body pre code :is(.s,.s1,.s2,.sb,.sc,.sd,.sa,.se,.sh,.si,.sr,.ss,.sx) { color:var(--preview-string) !important; }
     .markdown-body pre code :is(.c,.c1,.cm,.cs,.ch,.cp,.cpf) { color:var(--preview-muted) !important; }

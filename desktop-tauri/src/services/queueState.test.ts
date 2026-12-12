@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { documentKey, filterQueueItems, linkedMarkdownPath, mergeQueueItems, removeQueueItems } from './queueState';
+import { documentKey, filterQueueItems, linkedLocalPath, linkedMarkdownPath, mergeQueueItems, removeQueueItems } from './queueState';
 import type { QueueItem } from '../types';
 
 const file = (path: string): QueueItem => ({ id: 'open-0', path,
@@ -11,6 +11,15 @@ test('local Markdown links keep the source directory and reject remote links', (
   assert.equal(linkedMarkdownPath('/docs/start.md', './next.md'), '/docs/next.md');
   assert.equal(linkedMarkdownPath('C:/docs/start.md', 'https://example.com/file.md'), null);
   assert.equal(linkedMarkdownPath('C:/docs/start.md', '#section'), null);
+});
+
+test('local link paths decode once and distinguish files from external URLs', () => {
+  const source = 'F:/درس شبکه/پاسخ #۱.md';
+  assert.equal(linkedLocalPath(source, './HW.Ch2.pdf'), 'F:/درس شبکه/HW.Ch2.pdf');
+  assert.equal(linkedMarkdownPath(source, 'file:///F:/docs/file%20%231%25.md#title'), 'F:/docs/file #1%.md');
+  assert.equal(linkedMarkdownPath(source, './راهنما.md'), 'F:/درس شبکه/راهنما.md');
+  assert.equal(linkedLocalPath(source, '//example.org/file.pdf'), null);
+  assert.equal(linkedLocalPath(source, 'mailto:test@example.org'), null);
 });
 
 test('opening A, B, C accumulates files and focuses the newest document', () => {

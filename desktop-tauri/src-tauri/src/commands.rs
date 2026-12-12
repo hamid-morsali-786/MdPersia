@@ -209,6 +209,19 @@ pub async fn open_external(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn open_linked_pdf(target_path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        let target_path = target_path.replace('/', "\\");
+        let path = PathBuf::from(target_path);
+        if !path.is_absolute() || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("pdf")) || !path.is_file() {
+            return Err("برگهٔ PDF پیدا نشد یا قابل دسترسی نیست.".into());
+        }
+        open::that_detached(path).map_err(|error| format!("برگهٔ PDF باز نشد: {error}"))
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub async fn reveal_path(target_path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         // FileInfo paths use forward slashes, which ILCreateFromPathW does not accept.
