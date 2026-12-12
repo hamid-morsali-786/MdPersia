@@ -34,6 +34,7 @@ export function previewStyles(theme: string, zoom: number, reading: ReadingSetti
     .markdown-body :not(pre)>code { background:var(--preview-surface) !important; color:var(--preview-inline) !important; }
     .markdown-body .mdpersia-latin { display:inline-block; max-inline-size:100%;
       box-sizing:border-box; direction:ltr; unicode-bidi:isolate; text-align:start; overflow-wrap:anywhere; }
+    .markdown-body .mdpersia-rtl-field-label { display:inline-flex; align-items:baseline; unicode-bidi:isolate; }
     .markdown-body .mdpersia-flow { display:inline-block; max-inline-size:100%;
       unicode-bidi:isolate; overflow-wrap:anywhere; }
     .mdpersia-flow-arrow { display:inline-block; direction:ltr; color:var(--preview-accent); }
@@ -58,6 +59,13 @@ export function previewStyles(theme: string, zoom: number, reading: ReadingSetti
       unicode-bidi:plaintext !important; text-align:start !important;
       font-family:'Vazirmatn',sans-serif !important; font-size:14px !important;
     }
+    .markdown-body pre code.language-text .mdpersia-text-line {
+      display:block; min-block-size:1lh; unicode-bidi:isolate !important;
+      text-align:start !important; font:inherit !important;
+    }
+    .markdown-body pre code.language-text .mdpersia-text-line[dir="rtl"] { direction:rtl !important; }
+    .markdown-body pre code.language-text .mdpersia-latin {
+      font:inherit !important; white-space:inherit; }
     .mdpersia-copy-text { position:absolute; top:10px; left:10px; display:grid;
       place-items:center; width:30px; height:30px; padding:0; border-radius:6px; cursor:pointer;
       background:var(--preview-code); color:var(--preview-muted); border:1px solid var(--preview-border); }
